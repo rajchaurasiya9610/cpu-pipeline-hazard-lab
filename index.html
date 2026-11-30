@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="An interactive five-stage CPU pipeline simulator for exploring data hazards, forwarding, and branch stalls.">
+  <title>CPU Pipeline Hazard Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="CPU Pipeline Hazard Lab home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="brand-copy">
+          <strong>Pipeline<span>Lab</span></strong>
+          <small>CPU HAZARD SIMULATOR</small>
+        </span>
+      </a>
+      <div class="topbar-right">
+        <span class="architecture-tag"><span class="live-dot"></span> 5-STAGE RISC PIPELINE</span>
+        <button class="icon-button guide-trigger" id="openGuide" type="button" aria-haspopup="dialog" aria-controls="guideModal">
+          <span aria-hidden="true">?</span><span class="guide-label">How it works</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="intro-row">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> COMPUTER ARCHITECTURE / INTERACTIVE LAB</div>
+          <h1>CPU Pipeline <span>Hazard Lab</span></h1>
+          <p class="intro-copy">Step through a five-stage instruction pipeline. See where dependencies pause execution, and how forwarding keeps data moving.</p>
+        </div>
+        <div class="pipeline-legend" aria-label="Pipeline stage legend">
+          <span class="legend-item"><i class="stage-dot if-dot"></i>IF</span>
+          <span class="legend-item"><i class="stage-dot id-dot"></i>ID</span>
+          <span class="legend-item"><i class="stage-dot ex-dot"></i>EX</span>
+          <span class="legend-item"><i class="stage-dot mem-dot"></i>MEM</span>
+          <span class="legend-item"><i class="stage-dot wb-dot"></i>WB</span>
+        </div>
+      </section>
+
+      <section class="workspace-grid">
+        <aside class="control-panel panel">
+          <div class="panel-heading">
+            <div>
+              <div class="section-kicker">01 / PROGRAM SETUP</div>
+              <h2>Instruction set</h2>
+            </div>
+            <span class="heading-icon" aria-hidden="true">⌘</span>
+          </div>
+
+          <div class="preset-block">
+            <label class="field-label">LOAD A PRESET</label>
+            <div class="preset-grid">
+              <button class="preset-button active" type="button" data-preset="raw">
+                <span class="preset-icon icon-raw">↗</span><span><strong>Data hazard</strong><small>RAW dependency</small></span>
+              </button>
+              <button class="preset-button" type="button" data-preset="load">
+                <span class="preset-icon icon-load">↓</span><span><strong>Load-use</strong><small>Memory dependency</small></span>
+              </button>
+              <button class="preset-button" type="button" data-preset="branch">
+                <span class="preset-icon icon-branch">⑂</span><span><strong>Branch stall</strong><small>Control hazard</small></span>
+              </button>
+              <button class="preset-button" type="button" data-preset="clean">
+                <span class="preset-icon icon-clean">✓</span><span><strong>Clean sequence</strong><small>No dependencies</small></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="editor-block">
+            <div class="editor-label-row">
+              <label class="field-label" for="programInput">CUSTOM PROGRAM</label>
+              <span class="line-count" id="lineCount">5 LINES</span>
+            </div>
+            <div class="editor-wrap">
+              <div class="line-gutter" id="lineGutter" aria-hidden="true">1<br>2<br>3<br>4<br>5</div>
+              <textarea id="programInput" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="syntaxHint" aria-label="Instruction program input"></textarea>
+            </div>
+            <p class="syntax-hint" id="syntaxHint">One instruction per line. Example: <code>ADD R1, R2, R3</code></p>
+            <div class="editor-actions">
+              <button class="button button-primary button-full" id="loadProgram" type="button"><span>↻</span> Load program</button>
+            </div>
+            <div class="input-error" id="inputError" role="alert" hidden></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="panel-heading compact-heading">
+            <div>
+              <div class="section-kicker">02 / HAZARD CONFIGURATION</div>
+              <h2>Data forwarding</h2>
+            </div>
+            <span class="mode-pill" id="modePill">BYPASS ON</span>
+          </div>
+          <div class="forwarding-card">
+            <div class="forwarding-copy">
+              <strong>Enable forwarding</strong>
+              <p>Route results directly to the EX stage instead of waiting for write-back.</p>
+            </div>
+            <label class="switch" for="forwardingToggle">
+              <input id="forwardingToggle" type="checkbox" checked>
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span class="sr-only">Enable data forwarding</span>
+            </label>
+          </div>
+          <div class="mode-explainer" id="modeExplainer">EX/MEM and MEM/WB bypass paths are active. Load-use dependencies still need one bubble.</div>
+
+          <div class="divider"></div>
+          <div class="panel-heading compact-heading playback-heading">
+            <div>
+              <div class="section-kicker">03 / EXECUTION</div>
+              <h2>Cycle controls</h2>
+            </div>
+            <span class="cycle-indicator" id="cycleIndicator">T01</span>
+          </div>
+          <div class="transport-controls">
+            <button class="transport-button secondary" id="stepBack" type="button" aria-label="Step backward" title="Step backward">‹</button>
+            <button class="transport-button play-button" id="stepForward" type="button"><span aria-hidden="true">▶</span> Step forward</button>
+            <button class="transport-button secondary" id="autoPlay" type="button" aria-label="Auto-play" title="Auto-play">▶▶</button>
+            <button class="transport-button secondary" id="resetSim" type="button" aria-label="Reset simulation" title="Reset simulation">↺</button>
+          </div>
+          <div class="speed-row">
+            <label class="field-label" for="speedSelect">PLAYBACK SPEED</label>
+            <select id="speedSelect" aria-label="Playback speed">
+              <option value="1100">0.5× · Slow</option>
+              <option value="650" selected>1× · Normal</option>
+              <option value="300">2× · Fast</option>
+              <option value="120">4× · Turbo</option>
+            </select>
+          </div>
+          <div class="keyboard-note"><kbd>←</kbd><kbd>→</kbd> Step through cycles</div>
+        </aside>
+
+        <div class="main-column">
+          <section class="metrics-grid" aria-label="Live pipeline metrics">
+            <article class="metric-card">
+              <div class="metric-top"><span class="metric-label">TOTAL CYCLES</span><span class="metric-icon cycle-icon">◷</span></div>
+              <div class="metric-value" id="metricCycles">01</div>
+              <div class="metric-foot">Elapsed clock cycles</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-top"><span class="metric-label">COMPLETED</span><span class="metric-icon complete-icon">✓</span></div>
+              <div class="metric-value" id="metricCompleted">0<span class="metric-unit"> / 5</span></div>
+              <div class="metric-foot">Instructions in WB</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-top"><span class="metric-label">STALLS INSERTED</span><span class="metric-icon stall-icon">Ⅱ</span></div>
+              <div class="metric-value" id="metricStalls">0</div>
+              <div class="metric-foot">Data + control stalls</div>
+            </article>
+            <article class="metric-card cpi-card">
+              <div class="metric-top"><span class="metric-label">CURRENT CPI</span><span class="metric-icon cpi-icon">∿</span></div>
+              <div class="metric-value" id="metricCpi">—</div>
+              <div class="metric-foot">Cycles / completed instructions</div>
+            </article>
+          </section>
+
+          <section class="pipeline-panel panel">
+            <div class="pipeline-panel-header">
+              <div>
+                <div class="section-kicker">LIVE EXECUTION TRACE</div>
+                <h2>Pipeline timeline <span class="subtle-count" id="timelineCount">5 instructions</span></h2>
+              </div>
+              <div class="timeline-status" id="timelineStatus"><span class="status-dot"></span> READY TO STEP</div>
+            </div>
+            <div class="timeline-caption-row">
+              <span>INSTRUCTION / CYCLE</span>
+              <span class="scroll-hint">Scroll horizontally to view later cycles <span aria-hidden="true">→</span></span>
+            </div>
+            <div class="timeline-scroll" id="timelineScroll" tabindex="0" aria-label="Scrollable pipeline cycle matrix">
+              <table class="pipeline-table" id="pipelineTable">
+                <thead id="pipelineHead"></thead>
+                <tbody id="pipelineBody"></tbody>
+              </table>
+            </div>
+            <div class="timeline-footer">
+              <div class="table-legend">
+                <span><i class="mini-key bubble-key"></i> Bubble / stall</span>
+                <span><i class="mini-key forward-key"></i> Forwarded value</span>
+                <span><i class="mini-key current-key"></i> Current cycle</span>
+              </div>
+              <span class="cycle-progress" id="cycleProgress">Cycle 1 of 9</span>
+            </div>
+          </section>
+
+          <section class="insight-grid">
+            <article class="panel status-panel">
+              <div class="subpanel-header">
+                <div><div class="section-kicker">CYCLE ANALYSIS</div><h3>What is happening?</h3></div>
+                <span class="analysis-mark" aria-hidden="true">⌁</span>
+              </div>
+              <div class="current-event" id="currentEvent" aria-live="polite">
+                <span class="event-indicator neutral-indicator"></span>
+                <div><strong>Pipeline initialized</strong><p>Step forward to watch instructions enter the pipeline.</p></div>
+              </div>
+              <div class="event-details" id="eventDetails">The five stages work in parallel. Each instruction advances one stage per cycle unless a hazard forces the front of the pipeline to wait.</div>
+            </article>
+
+            <article class="panel log-panel">
+              <div class="subpanel-header">
+                <div><div class="section-kicker">EVENT HISTORY</div><h3>Hazard & forwarding log</h3></div>
+                <span class="log-count" id="logCount">0 EVENTS</span>
+              </div>
+              <div class="event-log" id="eventLog" aria-live="polite">
+                <div class="empty-log"><span aria-hidden="true">◎</span><p>No hazard events recorded yet.</p><small>Stalls and bypasses will appear here.</small></div>
+              </div>
+            </article>
+          </section>
+
+          <section class="panel instruction-panel">
+            <div class="subpanel-header">
+              <div><div class="section-kicker">PROGRAM REFERENCE</div><h3>Instruction details</h3></div>
+              <span class="subtle-count" id="instructionCount">5 TOTAL</span>
+            </div>
+            <div class="instruction-list" id="instructionList"></div>
+          </section>
+          <footer class="page-footer"><span>CPU PIPELINE HAZARD LAB</span><span>Assumes a classic in-order 5-stage pipeline · WB writes before ID reads</span></footer>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideTitle" hidden>
+    <div class="guide-modal">
+      <div class="modal-topline"><span class="section-kicker">QUICK GUIDE / 01</span><button class="modal-close" id="closeGuide" type="button" aria-label="Close guide">×</button></div>
+      <h2 id="guideTitle">How the pipeline works</h2>
+      <p class="modal-intro">A single instruction takes five stages to complete, but multiple instructions can occupy different stages at the same time.</p>
+      <div class="guide-stages">
+        <div><b class="guide-stage if-guide">IF</b><span><strong>Instruction Fetch</strong><small>Read the next instruction.</small></span></div>
+        <div><b class="guide-stage id-guide">ID</b><span><strong>Instruction Decode</strong><small>Decode it and read source registers.</small></span></div>
+        <div><b class="guide-stage ex-guide">EX</b><span><strong>Execute</strong><small>Perform the ALU operation or evaluate a branch.</small></span></div>
+        <div><b class="guide-stage mem-guide">MEM</b><span><strong>Memory Access</strong><small>Read from or write to data memory.</small></span></div>
+        <div><b class="guide-stage wb-guide">WB</b><span><strong>Write Back</strong><small>Write the result to the destination register.</small></span></div>
+      </div>
+      <div class="guide-two-col">
+        <div><strong class="guide-callout-title">Data hazard · RAW</strong><p>An instruction needs a register value that an older instruction has not written yet. The pipeline may need to wait.</p></div>
+        <div><strong class="guide-callout-title">Forwarding / bypassing</strong><p>Send a result from a later pipeline stage directly to EX. A load-use dependency still needs one stall.</p></div>
+      </div>
+      <div class="guide-note"><strong>Branch model:</strong> Branches are treated as taken. Fetch pauses for two cycles while the branch moves through ID and EX; the next instruction is treated as the branch target.</div>
+      <button class="button button-primary button-full modal-done" id="doneGuide" type="button">Got it, let's simulate</button>
+    </div>
+  </div>
+  <noscript><div class="noscript-message">JavaScript is required to run the CPU Pipeline Hazard Lab.</div></noscript>
+</body>
+</html>
